@@ -95,10 +95,10 @@ class Command(BaseCommand):
             aware_date = make_aware(datetime.strptime(date.value, "%d/%m/%Y"))
 
             received_dividend = row[2]
-            withheld_tax_rate = Decimal(re.findall(r"\d+", row[3].value)[0])
-            withheld_tax = Decimal(str(row[4].value))
+            withheld_tax_rate = Decimal(re.findall(r"\d+", row[7].value)[0])
+            withheld_tax = Decimal(str(row[8].value))
 
-            position_id = row[5]
+            position_id = row[9]
 
             position = Position.objects.filter(position_id=position_id.value).first()
 
