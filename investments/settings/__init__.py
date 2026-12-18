@@ -26,5 +26,8 @@ include(
     "components/templates.py",
     "components/jazzmin.py",
     "environments/{0}.py".format(ENV),
-    optional("environments/local.py"),
 )
+
+# Local overrides (e.g. a Postgres database) must not leak into the test run.
+if ENV != "test":
+    include(optional("environments/local.py"))
