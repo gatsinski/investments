@@ -139,12 +139,17 @@ class StatementsAdmin(admin.ModelAdmin):
                     exchange_rate_eur=exchange_rate_eur,
                 )
 
-            currency = row["Currency (Withholding tax)"]
-            withholding_tax = Decimal(str(row["Withholding tax"]))
-
-            withheld_tax = self.get_value_in_eur(
-                withholding_tax, currency, date, exchange_rates_usd, exchange_rate_eur
-            )
+            # pandas reads an empty cell as NaN
+            if pandas.isna(row["Withholding tax"]):
+                withheld_tax = Decimal(0)
+            else:
+                withheld_tax = self.get_value_in_eur(
+                    Decimal(str(row["Withholding tax"])),
+                    row["Currency (Withholding tax)"],
+                    date,
+                    exchange_rates_usd,
+                    exchange_rate_eur,
+                )
             gross_amount = received_amount + withheld_tax  # EUR
 
             processed_row = {
@@ -153,11 +158,7 @@ class StatementsAdmin(admin.ModelAdmin):
                 "name": row["Name"],
                 "gross_amount": gross_amount,
                 "withhold_tax": withheld_tax,
-                "tax_to_pay": (
-                    0
-                    if Decimal(str(row["Withholding tax"]))
-                    else Decimal(str(row["Total"])) * Decimal("0.1")
-                ),
+                "tax_to_pay": (0 if withheld_tax else received_amount * Decimal("0.1")),
             }
             processed_data.append(processed_row)
 

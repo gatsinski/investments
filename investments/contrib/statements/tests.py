@@ -111,6 +111,23 @@ class StatementsAdminTests(TestCase):
             ],
         )
 
+    def test_payment_report_with_empty_withholding_tax(self):
+        self.statement.statement.save(
+            "untaxed.csv",
+            ContentFile(
+                HEADER
+                + "Dividend (Dividend),2023-03-03 10:00:00,AAPL,Apple,4,EUR,,,,\n"
+            ),
+        )
+
+        response = self.run_action("show_payment_report")
+
+        self.assertEqual(response.status_code, 200)
+        [row] = response.context["data"]
+        self.assertEqual(row["gross_amount"], Decimal(4))
+        self.assertEqual(row["withhold_tax"], Decimal(0))
+        self.assertEqual(row["tax_to_pay"], Decimal("0.4"))
+
     def test_value_in_eur_conversion(self):
         model_admin = admin.site._registry[Statement]
         rates = get_exchange_rates("USD", date(2023, 2, 27), date(2023, 2, 27))
