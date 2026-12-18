@@ -59,7 +59,7 @@ class Position(TimestampedModel):
 
     @property
     def is_closed(self):
-        return self.close_price and self.closed_at is not None
+        return self.close_price is not None and self.closed_at is not None
 
     @property
     def open_amount(self):

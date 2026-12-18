@@ -61,6 +61,20 @@ class PositionModelTests(TestCase):
         self.assertEqual(position.close_amount, Decimal("37.50"))
         self.assertEqual(position.profit_or_loss, Decimal("7.50"))
 
+    def test_position_closed_at_zero_is_closed(self):
+        position = factories.create_position(
+            self.stock,
+            self.broker,
+            units="3",
+            open_price="10",
+            close_price=Decimal("0"),
+            closed_at=utc(2023, 2, 1),
+        )
+
+        self.assertTrue(position.is_closed)
+        self.assertEqual(position.close_amount, Decimal("0.00"))
+        self.assertEqual(position.profit_or_loss, Decimal("-30.00"))
+
     def test_closed_at_without_close_price_is_not_closed(self):
         position = factories.create_position(
             self.stock, self.broker, closed_at=utc(2023, 2, 1)

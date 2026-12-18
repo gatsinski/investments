@@ -147,7 +147,11 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
         description=_("Close price"),
     )
     def normalized_close_price(self, position):
-        return position.close_price.normalize() if position.close_price else None
+        return (
+            position.close_price.normalize()
+            if position.close_price is not None
+            else None
+        )
 
     @admin.display(
         ordering=F("open_price") * F("units"),
