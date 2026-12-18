@@ -30,6 +30,38 @@ STATEMENT = HEADER + (
 )
 
 
+# Header of exports made since 2026; the rows are made up.
+CURRENT_HEADER = (
+    "Action,Time (UTC),ISIN,Ticker,Name,Notes,ID,No. of shares,Price / share,"
+    "Currency (Price / share),Exchange rate,Result,Currency (Result),Total,"
+    "Currency (Total),Currency conversion from amount,"
+    "Currency (Currency conversion from amount),Currency conversion to amount,"
+    "Currency (Currency conversion to amount),Currency conversion fee,"
+    "Currency (Currency conversion fee),Merchant name,Merchant category\n"
+)
+
+CURRENT_STATEMENT = CURRENT_HEADER + (
+    "Deposit,2026-11-11 00:15:05+00:00,,,,Bank Transfer,D1,,,,,,,1000.00,"
+    '"EUR",,,,,,,,\n'
+    "Interest on cash,2026-11-12 02:07:21+00:00,,,,Interest on cash,I1,,,,,,,"
+    '0.45,"EUR",,,,,,,,\n'
+    "Card debit,2026-11-12 10:21:16+00:00,,,,,C1,,,,,,,-12.50,"
+    '"EUR",,,,,,,"Shop","RETAIL_STORES"\n'
+    "Market buy,2026-11-13 08:05:05+00:00,IE0000000001,BND,"
+    '"Bond ETF (Acc)",,B1,0.25,5.60,EUR,1.00000000,,,1.40,"EUR",,,,,,,,\n'
+    "Market sell,2026-12-02 14:05:39+00:00,IE0000000002,ETF,"
+    '"Equity ETF (Acc)",,S1,100.0,10.00,EUR,1.00000000,50.00,"EUR",1000.00,'
+    '"EUR",,,,,,,,\n'
+    # One order split into fills: the profit isn't spread proportionally.
+    "Market sell,2026-12-02 14:05:39+00:00,IE0000000002,ETF,"
+    '"Equity ETF (Acc)",,S2,20.0,10.00,EUR,1.00000000,120.00,"EUR",200.00,'
+    '"EUR",,,,,,,,\n'
+    "Limit sell,2026-12-03 23:30:00+00:00,IE0000000003,LOS,"
+    '"Losing ETF (Acc)",,S3,30.0,10.00,EUR,1.00000000,-20.00,"EUR",300.00,'
+    '"EUR",,,,,,,,\n'
+)
+
+
 def usd_to_eur(value):
     return Decimal(value) * USD_RATE / EUR_RATE
 
@@ -75,10 +107,10 @@ class StatementsAdminTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         context = response.context
-        self.assertEqual(context["total_buy_price"], 100 + usd_to_eur(50))
+        self.assertEqual(context["total_sell_price"], 100 + usd_to_eur(50))
         self.assertEqual(
-            context["total_sell_price"],
-            (100 + Decimal(10)) + (usd_to_eur(50) + usd_to_eur(-5)),
+            context["total_buy_price"],
+            (100 - Decimal(10)) + (usd_to_eur(50) - usd_to_eur(-5)),
         )
         self.assertEqual(context["profit"], Decimal(10))
         self.assertEqual(context["loss"], usd_to_eur(-5))
@@ -141,3 +173,40 @@ class StatementsAdminTests(TestCase):
         self.assertEqual(convert("10", "BGN"), Decimal("10") / EUR_RATE)
         self.assertEqual(convert("10", "USD"), usd_to_eur(10))
         self.assertIsNone(convert("10", "GBP"))
+
+
+class CurrentStatementFormatTests(TestCase):
+    def setUp(self):
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root)
+        settings_override = override_settings(MEDIA_ROOT=media_root)
+        settings_override.enable()
+        self.addCleanup(settings_override.disable)
+
+        admin_user = factories.create_superuser()
+        self.client.force_login(admin_user)
+        self.statement = Statement(name="2026", user=admin_user)
+        self.statement.statement.save("current.csv", ContentFile(CURRENT_STATEMENT))
+
+    def run_action(self, action):
+        return self.client.post(
+            reverse("admin:statements_statement_changelist"),
+            {"action": action, "_selected_action": [str(self.statement.pk)]},
+        )
+
+    def test_sales_report(self):
+        response = self.run_action("show_sales_report")
+
+        self.assertEqual(response.status_code, 200)
+        context = response.context
+        self.assertEqual(context["total_sell_price"], Decimal("1500"))
+        self.assertEqual(context["total_buy_price"], Decimal("1350"))
+        self.assertEqual(context["profit"], Decimal("170"))
+        self.assertEqual(context["loss"], Decimal("-20"))
+        self.assertEqual(context["result"], Decimal("150"))
+
+    def test_payment_report_without_dividends(self):
+        response = self.run_action("show_payment_report")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["data"], [])

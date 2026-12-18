@@ -3,11 +3,25 @@ import pandas
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from django.shortcuts import render
-from django.utils.timezone import make_aware
 from decimal import Decimal
 from investments.utils.admin import get_exchange_rates
 
 from .models import Statement
+
+
+def read_statement(statement, actions):
+    df = pandas.read_csv(statement)
+    # Newer exports name the column "Time (UTC)" and include the offset.
+    df = df.rename(columns={"Time (UTC)": "Time"})
+    df = df[df["Action"].isin(actions)].copy()
+    df["Time"] = pandas.to_datetime(df["Time"], utc=True)
+    return df
+
+
+def get_dates_range(df):
+    if df.empty:
+        return None
+    return df["Time"].min().date(), df["Time"].max().date()
 
 
 @admin.register(Statement)
@@ -23,69 +37,37 @@ class StatementsAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Show sales report"))
     def show_sales_report(self, request, queryset):
-        file = queryset.first().statement
-        df = pandas.read_csv(file)
-
-        df = df[df["Action"].isin(["Market sell", "Limit sell"])]
+        df = read_statement(queryset.first().statement, ["Market sell", "Limit sell"])
 
         total_buy_price = 0
         total_sell_price = 0
         profit = 0
         loss = 0
 
-        df["Time"] = pandas.to_datetime(df["Time"])
-
-        start_date = make_aware(df["Time"].min().to_pydatetime()).date()
-        end_date = make_aware(df["Time"].max().to_pydatetime()).date()
-        exchange_rates_usd = get_exchange_rates("USD", start_date, end_date)
+        dates_range = get_dates_range(df)
+        exchange_rates_usd = (
+            get_exchange_rates("USD", *dates_range) if dates_range else {}
+        )
         exchange_rate_eur = Decimal("1.95583")
 
         for index, row in df.iterrows():
-            date = row["Time"].to_pydatetime().date()
+            date = row["Time"].date()
 
-            # def get_buy_price():
-            #     raw = Decimal(str(row["Price / share"]))
-            #     currency = row["Currency (Price / share)"]
-            #     shares_count = Decimal(str(row["No. of shares"]))
-            #     price_per_share = self.get_value_in_eur(
-            #         value=raw,
-            #         currency=currency,
-            #         date=date,
-            #         exchange_rates_usd=exchange_rates_usd,
-            #         exchange_rate_eur=exchange_rate_eur,
-            #     )
-
-            #     return shares_count * price_per_share
-
-            def get_buy_price():
-                raw = Decimal(str(row["Total"]))
-                currency = row["Currency (Total)"]
-
+            def to_eur(column):
                 return self.get_value_in_eur(
-                    value=raw,
-                    currency=currency,
+                    value=Decimal(str(row[column])),
+                    currency=row["Currency (%s)" % column],
                     date=date,
                     exchange_rates_usd=exchange_rates_usd,
                     exchange_rate_eur=exchange_rate_eur,
                 )
 
-            def get_result():
-                raw_result = Decimal(str(row["Result"]))
-                currency = row["Currency (Result)"]
+            # "Total" is the sale proceeds and "Result" the profit on them.
+            sell_price = to_eur("Total")
+            result = to_eur("Result")
 
-                return self.get_value_in_eur(
-                    value=raw_result,
-                    currency=currency,
-                    date=date,
-                    exchange_rates_usd=exchange_rates_usd,
-                    exchange_rate_eur=exchange_rate_eur,
-                )
-
-            total_buy_price += get_buy_price()
-
-            result = get_result()
-
-            total_sell_price += get_buy_price() + result
+            total_sell_price += sell_price
+            total_buy_price += sell_price - result
 
             if result > 0:
                 profit += result
@@ -109,22 +91,18 @@ class StatementsAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Show payment report"))
     def show_payment_report(self, request, queryset):
-        file = queryset.first().statement
-        df = pandas.read_csv(file)
-
-        df = df[df["Action"] == "Dividend (Dividend)"]
+        df = read_statement(queryset.first().statement, ["Dividend (Dividend)"])
 
         processed_data = []
 
-        df["Time"] = pandas.to_datetime(df["Time"])
-
-        start_date = make_aware(df["Time"].min().to_pydatetime()).date()
-        end_date = make_aware(df["Time"].max().to_pydatetime()).date()
-        exchange_rates_usd = get_exchange_rates("USD", start_date, end_date)
+        dates_range = get_dates_range(df)
+        exchange_rates_usd = (
+            get_exchange_rates("USD", *dates_range) if dates_range else {}
+        )
         exchange_rate_eur = Decimal("1.95583")
 
         for index, row in df.iterrows():
-            date = row["Time"].to_pydatetime().date()
+            date = row["Time"].date()
             received_amount = Decimal(str(row["Total"]))  # EUR
 
             def get_total():
