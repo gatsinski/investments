@@ -6,6 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from investments.contrib.currencies.models import ExchangeRate
+from investments.contrib.payments.admin import BasePaymentsAdmin
 from investments.contrib.securities import constants as security_constants
 from investments.tests import factories
 
@@ -132,6 +133,22 @@ class PaymentsAdminViewsTests(PaymentsAdminTestCase):
             reverse("admin:securities_stock_change", args=(self.apple.pk,)),
         )
 
+    def test_changelist_can_be_sorted_by_user(self):
+        user_column = BasePaymentsAdmin.list_display.index("user_link") + 1
+
+        response = self.client.get(
+            reverse("admin:payments_dividendpayment_changelist"),
+            {"o": str(user_column)},
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_aggregated_report_without_exchange_rates(self):
+        response = self.run_action("show_aggregated_report")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context["exchange_rate"])
+
     def test_dividend_admin_has_sector_action(self):
         response = self.client.get(reverse("admin:payments_dividendpayment_changelist"))
         interest_response = self.client.get(
@@ -218,6 +235,17 @@ class PaymentsChartActionsTests(PaymentsAdminTestCase):
         )
         self.assertEqual(response.context["chart_type"], "pie")
 
+    def test_sectors_by_received_amount_with_bonds(self):
+        bond = factories.create_bond(self.admin)
+        bond_position = factories.create_position(bond, self.apple_position.broker)
+        payment = factories.create_dividend_payment(bond_position, amount="3")
+
+        response = self.run_action(
+            "show_sectors_by_received_amount", self.payments + [payment]
+        )
+
+        self.assertEqual(self.chart_data(response)["Other"], Decimal("3"))
+
     def test_sectors_by_received_amount(self):
         response = self.run_action("show_sectors_by_received_amount")
 
@@ -248,6 +276,7 @@ class PaymentsReportActionsTests(PaymentsAdminTestCase):
         self.assertEqual(data["payment_count"], 3)
         self.assertEqual(data["position_count"], 2)
         self.assertEqual(data["payments_per_position"], 1.5)
+        self.assertEqual(data["received_amount_per_position"], Decimal("17.5"))
         self.assertEqual(response.context["exchange_rate"], Decimal("1.85"))
 
     def test_payment_report(self):

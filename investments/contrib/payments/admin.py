@@ -170,7 +170,7 @@ class BasePaymentsAdmin(admin.ModelAdmin):
         return mark_safe(" ".join(tag_links))
 
     @admin.display(
-        ordering="user",
+        ordering="position__security__user",
         description=_("User"),
     )
     def user_link(self, payment):
@@ -520,8 +520,10 @@ class BasePaymentsAdmin(admin.ModelAdmin):
             # Without cast the result will be integer
             payments_per_position=Cast(Count("uuid"), FloatField())
             / Cast(Count("position", distinct=True), FloatField()),
-            received_amount_per_position=Sum("amount")
-            / Count("position", distinct=True),
+        )
+        # Divided here because SQL integer division truncates on some databases.
+        data["received_amount_per_position"] = (
+            data["total_received_amount"] / data["position_count"]
         )
 
         exchange_rate = (
@@ -535,7 +537,7 @@ class BasePaymentsAdmin(admin.ModelAdmin):
                 **self.admin_site.each_context(request),
                 "opts": self.model._meta,
                 "data": data,
-                "exchange_rate": exchange_rate.rate,
+                "exchange_rate": exchange_rate.rate if exchange_rate else None,
             },
         )
 
@@ -626,7 +628,8 @@ class DividendPaymentsAdmin(BasePaymentsAdmin):
             .annotate(value=Sum("amount"), label=F("position__security__stock__sector"))
         )
 
-        label_map = {key: value for (key, value) in SECTOR_CHOICES}
+        # Bonds have no sector
+        label_map = {**dict(SECTOR_CHOICES), None: _("Other")}
 
         chart_data = get_chart_data(
             queryset=queryset,

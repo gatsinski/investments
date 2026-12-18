@@ -577,7 +577,8 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
             )
         )
 
-        label_map = {key: value for (key, value) in SECTOR_CHOICES}
+        # Bonds have no sector
+        label_map = {**dict(SECTOR_CHOICES), None: _("Other")}
 
         chart_data = get_chart_data(
             queryset=queryset,
@@ -645,7 +646,7 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
                 **self.admin_site.each_context(request),
                 "opts": self.model._meta,
                 "data": data,
-                "exchange_rate": exchange_rate.rate,
+                "exchange_rate": exchange_rate.rate if exchange_rate else None,
             },
         )
 

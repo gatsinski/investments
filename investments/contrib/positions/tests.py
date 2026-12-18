@@ -169,6 +169,14 @@ class PositionsAdminViewsTests(PositionsAdminTestCase):
         )
         self.assertEqual(form.fields["broker"].initial, self.broker)
 
+    def test_aggregated_report_without_exchange_rates(self):
+        position = factories.create_position(self.apple, self.broker)
+
+        response = self.run_action("show_aggregated_report", [position])
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context["exchange_rate"])
+
     def test_change_actions_depend_on_position_status(self):
         model_admin = admin.site._registry[Position]
         request = RequestFactory().get("/")
@@ -390,6 +398,18 @@ class PositionsChartActionsTests(PositionsAdminTestCase):
             {"Apple": Decimal("250"), "Exxon": Decimal("100")},
         )
         self.assertEqual(response.context["chart_type"], "pie")
+
+    def test_sectors_by_invested_amount_with_bonds(self):
+        bond = factories.create_bond(self.admin)
+        bond_position = factories.create_position(
+            bond, self.broker, units="1", open_price="40"
+        )
+
+        response = self.run_action(
+            "show_sectors_by_invested_amount", self.positions + [bond_position]
+        )
+
+        self.assertEqual(self.chart_data(response)["Other"], Decimal("40"))
 
     def test_sectors_by_invested_amount(self):
         response = self.run_action("show_sectors_by_invested_amount", self.positions)
