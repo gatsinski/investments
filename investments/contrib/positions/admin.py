@@ -1,5 +1,4 @@
 import json
-from datetime import timedelta
 
 from django.contrib import admin
 from django.contrib.admin import helpers
@@ -27,7 +26,7 @@ from investments import chart_constants
 from investments.contrib.currencies.models import ExchangeRate
 from investments.contrib.securities.constants import SECTOR_CHOICES
 from investments.contrib.securities.models import Bond, Security
-from investments.utils.admin import get_chart_data
+from investments.utils.admin import get_chart_data, get_exchange_rates
 
 from .admin_filters import StatusFilter
 from .forms import ClosePositionForm
@@ -687,52 +686,16 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
             .order_by("opened_at__date")
         )
 
+        exchange_rates = None
+
         if is_in_local_currency:
-            start_date = data.first()["opened_at__date"]
-
-            last_opened_at_date = data.last()["opened_at__date"]
-            last_closed_at_date = data.last()["closed_at__date"]
-            end_date = (
-                last_opened_at_date
-                if not last_closed_at_date or last_opened_at_date > last_closed_at_date
-                else last_closed_at_date
-            )
-
-            exchange_rates_queryset = ExchangeRate.objects.filter(
-                currency__code="USD",
-                # In case there is no rate for the start rate.
-                # There should be more than 7 days without rates
-                date__gte=start_date - timedelta(days=7),
-                date__lte=end_date,
-            )
-
-            exchange_rates = {
-                rate.date.isoformat(): rate for rate in exchange_rates_queryset
-            }
-
-            current_date = start_date
-
-            def get_rate(date):
-                key = date.isoformat()
-                return exchange_rates.get(key)
-
-            while current_date <= end_date:
-                exchange_rate = None
-                lookout_date = current_date
-
-                exchange_rate = get_rate(lookout_date)
-
-                if exchange_rate:
-                    current_date += timedelta(days=1)
-                    continue
-
-                while not exchange_rate:
-                    # Mooving back in time until we find the rate
-                    lookout_date -= timedelta(days=1)
-                    exchange_rate = get_rate(lookout_date)
-
-                exchange_rates[current_date.isoformat()] = exchange_rate
-                current_date += timedelta(days=1)
+            dates = [
+                day
+                for row in data
+                for day in (row["opened_at__date"], row["closed_at__date"])
+                if day
+            ]
+            exchange_rates = get_exchange_rates("USD", min(dates), max(dates))
 
         return render(
             request,
@@ -741,7 +704,7 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
                 **self.admin_site.each_context(request),
                 "opts": self.model._meta,
                 "data": data,
-                "exchange_rates": exchange_rates if is_in_local_currency else None,
+                "exchange_rates": exchange_rates,
                 "is_in_local_currency": is_in_local_currency,
                 "is_tax_report": is_tax_report,
             },

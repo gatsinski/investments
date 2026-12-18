@@ -7,6 +7,7 @@ from django.db import IntegrityError
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
+from investments.contrib.currencies.models import ExchangeRate
 from investments.contrib.positions.models import Position
 from investments.contrib.securities import constants as security_constants
 from investments.tests import factories
@@ -485,3 +486,29 @@ class PositionsReportActionsTests(PositionsAdminTestCase):
         self.assertTrue(response.context["is_tax_report"])
         # Exxon unrealized amount: 100 * 1.80
         self.assertContains(response, "180.00")
+
+    def test_local_currency_report_covers_the_latest_close_date(self):
+        # Opened before the last position but closed after it was opened.
+        self.closed.opened_at = utc(2023, 1, 9, 10)
+        self.closed.save()
+        self.open.opened_at = utc(2023, 1, 10, 10)
+        self.open.save()
+
+        response = self.run_action(
+            "show_local_currency_position_report", self.positions
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["exchange_rates"]["2023-01-12"].rate, Decimal("1.85")
+        )
+
+    def test_local_currency_report_without_earlier_rates(self):
+        ExchangeRate.objects.filter(date__lt=date(2023, 1, 11)).delete()
+
+        response = self.run_action(
+            "show_local_currency_position_report", self.positions
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No exchange rate found")

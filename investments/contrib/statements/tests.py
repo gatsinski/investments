@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from investments.contrib.statements.models import Statement
 from investments.tests import factories
+from investments.utils.admin import get_exchange_rates
 
 EUR_RATE = Decimal("1.95583")
 USD_RATE = Decimal("1.80")
@@ -112,9 +113,7 @@ class StatementsAdminTests(TestCase):
 
     def test_value_in_eur_conversion(self):
         model_admin = admin.site._registry[Statement]
-        rates = model_admin.get_exchange_rates(
-            "USD", date(2023, 2, 27), date(2023, 2, 27)
-        )
+        rates = get_exchange_rates("USD", date(2023, 2, 27), date(2023, 2, 27))
 
         def convert(value, currency):
             return model_admin.get_value_in_eur(

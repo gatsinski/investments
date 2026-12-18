@@ -37,6 +37,16 @@ class ProfitOrLossInLocalCurrencyTests(SimpleTestCase):
             Decimal("29.00"),
         )
 
+    def test_returns_none_when_a_rate_is_missing(self):
+        row = {"open_amount": Decimal("100"), "close_amount": Decimal("110")}
+        missing = rates.get_local_currency_rate(date(2023, 1, 2), {})
+
+        self.assertIsNone(
+            rates.calcualte_profit_or_loss_in_local_currency(
+                row, Decimal("1.8"), missing
+            )
+        )
+
     def test_returns_none_for_open_positions(self):
         row = {"open_amount": Decimal("100"), "close_amount": None}
 
@@ -55,6 +65,11 @@ class ToLocalCurrencyTests(SimpleTestCase):
         self.assertIsNone(rates.to_local_currency(None, Decimal("1.8")))
         self.assertIsNone(rates.to_local_currency(Decimal("10"), None))
         self.assertIsNone(rates.to_local_currency(Decimal("10"), ""))
+
+    def test_returns_none_when_rate_is_missing(self):
+        missing = rates.get_local_currency_rate(date(2023, 1, 2), {})
+
+        self.assertIsNone(rates.to_local_currency(Decimal("10"), missing))
 
 
 class TaxesTests(SimpleTestCase):

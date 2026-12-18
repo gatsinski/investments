@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
+from investments.contrib.currencies.models import ExchangeRate
 from investments.contrib.securities import constants as security_constants
 from investments.tests import factories
 
@@ -272,3 +273,12 @@ class PaymentsReportActionsTests(PaymentsAdminTestCase):
         # Untaxed Exxon payment: 10% of 20 USD, converted at 1.80
         self.assertContains(response, "<td>2.00</td>", html=True)
         self.assertContains(response, "<td>3.60</td>", html=True)
+
+    def test_payment_report_without_earlier_rates(self):
+        ExchangeRate.objects.filter(date__lt=date(2023, 1, 1)).delete()
+
+        response = self.run_action("show_payment_report")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("2022-12-30", response.context["exchange_rates"])
+        self.assertContains(response, "No exchange rate found")

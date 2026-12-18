@@ -3,6 +3,33 @@ from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
 
 from investments import chart_constants
+from investments.contrib.currencies.models import ExchangeRate
+
+
+def get_exchange_rates(currency_code, start_date, end_date):
+    """
+    Map each ISO date in the range to the rate in effect on that day: the
+    latest one published on or before it. Days before the first known rate
+    are left out.
+    """
+    rates = ExchangeRate.objects.filter(
+        currency__code=currency_code, date__lte=end_date
+    )
+    rate = rates.filter(date__lt=start_date).order_by("-date").first()
+    published = {rate.date: rate for rate in rates.filter(date__gte=start_date)}
+
+    exchange_rates = {}
+    current_date = start_date
+
+    while current_date <= end_date:
+        rate = published.get(current_date, rate)
+
+        if rate:
+            exchange_rates[current_date.isoformat()] = rate
+
+        current_date += timedelta(days=1)
+
+    return exchange_rates
 
 
 def get_chart_data(queryset, label, colors, label_map=None):

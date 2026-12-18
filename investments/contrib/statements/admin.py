@@ -5,8 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from django.shortcuts import render
 from django.utils.timezone import make_aware
 from decimal import Decimal
-from investments.contrib.currencies.models import ExchangeRate
-from datetime import timedelta
+from investments.utils.admin import get_exchange_rates
 
 from .models import Statement
 
@@ -38,7 +37,7 @@ class StatementsAdmin(admin.ModelAdmin):
 
         start_date = make_aware(df["Time"].min().to_pydatetime()).date()
         end_date = make_aware(df["Time"].max().to_pydatetime()).date()
-        exchange_rates_usd = self.get_exchange_rates("USD", start_date, end_date)
+        exchange_rates_usd = get_exchange_rates("USD", start_date, end_date)
         exchange_rate_eur = Decimal("1.95583")
 
         for index, row in df.iterrows():
@@ -121,7 +120,7 @@ class StatementsAdmin(admin.ModelAdmin):
 
         start_date = make_aware(df["Time"].min().to_pydatetime()).date()
         end_date = make_aware(df["Time"].max().to_pydatetime()).date()
-        exchange_rates_usd = self.get_exchange_rates("USD", start_date, end_date)
+        exchange_rates_usd = get_exchange_rates("USD", start_date, end_date)
         exchange_rate_eur = Decimal("1.95583")
 
         for index, row in df.iterrows():
@@ -186,42 +185,3 @@ class StatementsAdmin(admin.ModelAdmin):
             return in_eur
         elif currency == "BGN":
             return value / exchange_rate_eur
-
-    def get_exchange_rates(self, currency, start_date, end_date):
-        exchange_rates_queryset_usd = ExchangeRate.objects.filter(
-            currency__code=currency,
-            # In case there is no rate for the start rate.
-            # There should be more than 7 days without rates
-            date__gte=start_date - timedelta(days=7),
-            date__lte=end_date,
-        )
-
-        exchange_rates = {
-            rate.date.isoformat(): rate for rate in exchange_rates_queryset_usd
-        }
-
-        current_date = start_date
-
-        def get_rate(date):
-            key = date.isoformat()
-            return exchange_rates.get(key)
-
-        while current_date <= end_date:
-            exchange_rate = None
-            lookout_date = current_date
-
-            exchange_rate = get_rate(lookout_date)
-
-            if exchange_rate:
-                current_date += timedelta(days=1)
-                continue
-
-            while not exchange_rate:
-                # Mooving back in time until we find the rate
-                lookout_date -= timedelta(days=1)
-                exchange_rate = get_rate(lookout_date)
-
-            exchange_rates[current_date.isoformat()] = exchange_rate
-            current_date += timedelta(days=1)
-
-        return exchange_rates
