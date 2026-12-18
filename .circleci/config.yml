@@ -6,6 +6,12 @@ jobs:
         environment:
           PIPENV_VENV_IN_PROJECT: true
           DJANGO_ENV: test
+          POSTGRES_HOST: localhost
+      - image: postgres:14
+        environment:
+          POSTGRES_USER: investments
+          POSTGRES_PASSWORD: investments
+          POSTGRES_DB: investments
     working_directory: ~/repo
     steps:
       - checkout
@@ -33,3 +39,19 @@ jobs:
           name: Run isort
           command: |
             pipenv run isort **/*.py --check-only --verbose
+      - run:
+          name: Run tests on SQLite
+          command: |
+            POSTGRES_HOST= pipenv run test
+      - run:
+          name: Wait for Postgres
+          command: |
+            for i in $(seq 30); do
+              pipenv run python -c "import psycopg2; psycopg2.connect(host='localhost', user='investments', password='investments', dbname='investments')" && exit 0
+              sleep 1
+            done
+            exit 1
+      - run:
+          name: Run tests on Postgres
+          command: |
+            pipenv run test --noinput
