@@ -83,7 +83,7 @@ class BasePaymentsAdmin(admin.ModelAdmin):
             get_custom_titled_filter(_("Securities"), admin.FieldListFilter),
         ),
     )
-    search_fields = ("position__security", "notes")
+    search_fields = ("position__security__name", "notes")
     autocomplete_fields = ("position",)
     actions = [
         "show_daily_payments",

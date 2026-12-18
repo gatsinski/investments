@@ -133,6 +133,16 @@ class PaymentsAdminViewsTests(PaymentsAdminTestCase):
             reverse("admin:securities_stock_change", args=(self.apple.pk,)),
         )
 
+    def test_changelist_search_by_security_name(self):
+        response = self.client.get(
+            reverse("admin:payments_dividendpayment_changelist"), {"q": "exx"}
+        )
+
+        self.assertEqual(
+            [payment.position for payment in response.context["cl"].result_list],
+            [self.exxon_position],
+        )
+
     def test_changelist_can_be_sorted_by_user(self):
         user_column = BasePaymentsAdmin.list_display.index("user_link") + 1
 
