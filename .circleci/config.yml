@@ -7,7 +7,7 @@ jobs:
           PIPENV_VENV_IN_PROJECT: true
           DJANGO_ENV: test
           POSTGRES_HOST: localhost
-      - image: postgres:14
+      - image: cimg/postgres:14.25
         environment:
           POSTGRES_USER: investments
           POSTGRES_PASSWORD: investments
