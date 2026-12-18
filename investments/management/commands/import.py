@@ -43,7 +43,7 @@ class Command(BaseCommand):
         )
 
         self.handle_positions(workbook, user, broker)
-        self.handle_dividends(workbook)
+        self.handle_dividends(workbook, broker)
 
         workbook.close()
 
@@ -87,7 +87,7 @@ class Command(BaseCommand):
 
             self.write_error(f"Unable to find any broker belonging to {user.email}.")
 
-    def handle_dividends(self, workbook):
+    def handle_dividends(self, workbook, broker):
         worksheet = workbook["Dividends"]
 
         for row in worksheet.iter_rows(min_row=2):
@@ -100,7 +100,9 @@ class Command(BaseCommand):
 
             position_id = row[9]
 
-            position = Position.objects.filter(position_id=position_id.value).first()
+            position = Position.objects.filter(
+                position_id=position_id.value, broker=broker
+            ).first()
 
             if not position:
                 self.write_error(f"Failed to find {position_id.value}. Skipping.")
@@ -156,7 +158,7 @@ class Command(BaseCommand):
                 continue
 
             position = Position.objects.filter(
-                position_id=activity["position_id"]
+                position_id=activity["position_id"], broker=broker
             ).first()
 
             if activity["type"] == "Open Position":

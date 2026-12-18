@@ -16,8 +16,7 @@ class Command(BaseCommand):
         parser.add_argument("--date", type=str)
         parser.add_argument(
             "--create",
-            type=bool,
-            default=False,
+            action="store_true",
             help="Whether to create a new currency if missing.",
         )
 
@@ -88,7 +87,7 @@ class Command(BaseCommand):
                     f"code {currency.code} and nominal {currency.nominal}."
                 )
             elif not currency:
-                self.write_error(f"Failed to find currency with code {name}.")
+                self.write_error(f"Failed to find currency with code {code}.")
                 return
 
             obj, created = ExchangeRate.objects.get_or_create(

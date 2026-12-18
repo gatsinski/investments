@@ -85,13 +85,14 @@ class FetchRatesCommandTests(TestCase):
         output = self.run_command(date="02.01.2023")
 
         self.assertEqual(ExchangeRate.objects.count(), 1)
-        self.assertIn("Failed to find currency", output)
+        self.assertIn("Failed to find currency with code JPY", output)
         self.assertNotIn("Successfully imported currency data", output)
 
     def test_creates_missing_currencies_when_requested(self):
         self.jpy.delete()
 
-        self.run_command(date="02.01.2023", create=True)
+        out = StringIO()
+        call_command("fetch_rates", "--date", "02.01.2023", "--create", stdout=out)
 
         jpy = Currency.objects.get(code="JPY")
         self.assertEqual(jpy.name, "Japanese Yen")

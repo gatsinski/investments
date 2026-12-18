@@ -288,6 +288,27 @@ class ImportCommandTests(TestCase):
         self.assertFalse(Position.objects.exists())
         self.assertIn("Unable to find broker with name Other broker", output)
 
+    def test_positions_of_other_brokers_are_ignored(self):
+        other_broker = factories.create_broker(self.user, name="Trading 212")
+        other = factories.create_position(
+            self.apple, other_broker, position_id="1001", units="2"
+        )
+        self.write_workbook(
+            activities=[
+                activity("Open Position", "1001", amount=200, units=2),
+                activity("Position closed", "1001", amount=220, units=2),
+            ],
+            dividends=[dividend("1001", 1.5, "30%", 0.64, "15/03/2023")],
+        )
+
+        self.run_command()
+
+        position = Position.objects.get(broker=self.broker)
+        self.assertTrue(position.is_closed)
+        self.assertEqual(DividendPayment.objects.get().position, position)
+        other.refresh_from_db()
+        self.assertFalse(other.is_closed)
+
     def test_uses_oldest_user_and_their_first_broker_by_default(self):
         factories.create_user(email="newer@example.com")
         self.write_workbook(activities=[activity("Open Position", "1001", amount=10)])
