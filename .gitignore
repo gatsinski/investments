@@ -8,3 +8,4 @@ media/
 .coverage
 .env
 .xlsx
+/trading.csv
