@@ -5,14 +5,13 @@ from django.contrib import admin
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import (
     Avg,
-    Case,
     CharField,
     Count,
     F,
     FloatField,
+    Q,
     Sum,
     Value,
-    When,
 )
 from django.db.models.functions import (
     Cast,
@@ -510,9 +509,13 @@ class BasePaymentsAdmin(admin.ModelAdmin):
     def show_aggregated_report(self, request, queryset):
         data = queryset.aggregate(
             total_received_amount=Sum("amount"),
-            total_withheld_tax=Sum("withheld_tax"),
-            gross_amount=Sum("amount") + Sum("withheld_tax"),
-            gross_untaxed_amount=Sum(Case(When(withheld_tax=0, then="amount"))),
+            total_withheld_tax=Sum("withheld_tax", default=0),
+            gross_amount=Sum("amount") + Sum("withheld_tax", default=0),
+            gross_untaxed_amount=Sum(
+                "amount",
+                filter=Q(withheld_tax=0) | Q(withheld_tax__isnull=True),
+                default=0,
+            ),
             average_tax_rate=Avg("withheld_tax_rate"),
             average_amount=Avg("amount"),
             payment_count=Count("uuid"),
@@ -547,8 +550,8 @@ class BasePaymentsAdmin(admin.ModelAdmin):
             queryset.values("recorded_on", "position__security__name")
             .annotate(
                 total_received_amount=Sum("amount"),
-                total_withheld_tax=Sum("withheld_tax"),
-                gross_amount=Sum("amount") + Sum("withheld_tax"),
+                total_withheld_tax=Sum("withheld_tax", default=0),
+                gross_amount=Sum("amount") + Sum("withheld_tax", default=0),
             )
             .order_by("recorded_on")
         )

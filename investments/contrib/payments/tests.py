@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from investments.contrib.currencies.models import ExchangeRate
 from investments.contrib.payments.admin import BasePaymentsAdmin
+from investments.contrib.payments.models import DividendPayment
 from investments.contrib.securities import constants as security_constants
 from investments.tests import factories
 
@@ -288,6 +289,35 @@ class PaymentsReportActionsTests(PaymentsAdminTestCase):
         self.assertEqual(data["payments_per_position"], 1.5)
         self.assertEqual(data["received_amount_per_position"], Decimal("17.5"))
         self.assertEqual(response.context["exchange_rate"], Decimal("1.85"))
+
+    def test_aggregated_report_when_all_payments_are_taxed(self):
+        DividendPayment.objects.filter(withheld_tax=0).delete()
+
+        response = self.run_action("show_aggregated_report")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["data"]["gross_untaxed_amount"], 0)
+
+    def test_aggregated_report_counts_empty_tax_as_untaxed(self):
+        DividendPayment.objects.update(withheld_tax=None, withheld_tax_rate=None)
+
+        response = self.run_action("show_aggregated_report")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.context["data"]
+        self.assertEqual(data["total_withheld_tax"], 0)
+        self.assertEqual(data["gross_amount"], Decimal("35"))
+        self.assertEqual(data["gross_untaxed_amount"], Decimal("35"))
+
+    def test_payment_report_counts_empty_tax_as_untaxed(self):
+        DividendPayment.objects.update(withheld_tax=None, withheld_tax_rate=None)
+
+        response = self.run_action("show_payment_report")
+
+        self.assertEqual(response.status_code, 200)
+        for row in response.context["data"]:
+            self.assertEqual(row["total_withheld_tax"], 0)
+            self.assertEqual(row["gross_amount"], row["total_received_amount"])
 
     def test_payment_report(self):
         response = self.run_action("show_payment_report")
