@@ -11,11 +11,19 @@ from investments.tests import factories
 
 CSV = (
     "Exchange rates of the Bulgarian lev\n"
-    "Date,Name,Code,Nominal,Rate,Reverse rate\n"
+    "Date,Name,Code,Per unit of currency/gold,Leva (BGN),Reverse rate: per lev\n"
     "{date},US Dollar,USD,1,1.80123,0.55518\n"
     "{date},Japanese Yen,JPY,100,1.25000,80.00000\n"
     "{date},Icelandic Krona,ISK,n/a,n/a,n/a\n"
     "Source: BNB\n"
+)
+
+EURO_CSV = (
+    "Exchange rates of foreign currencies\n"
+    "Date,Name,Code,Foreign currency per euro,Euro per unit of foreign currency\n"
+    "{date},US Dollar,USD,1.0711,0.9336\n"
+    "{date},Japanese Yen,JPY,172.65,0.005792\n"
+    "\n"
 )
 
 
@@ -59,14 +67,51 @@ class FetchRatesCommandTests(TestCase):
 
         self.assertEqual(
             ExchangeRate.objects.get(currency=self.usd, date=date(2023, 1, 2)).rate,
-            Decimal("1.80123"),
+            Decimal("0.920954"),
         )
         self.assertEqual(
             ExchangeRate.objects.get(currency=self.jpy, date=date(2023, 1, 2)).rate,
-            Decimal("1.25"),
+            Decimal("0.639115"),
         )
         self.assertIn("Found an item for currency Icelandic Krona (ISK)", output)
         self.assertIn("Successfully imported currency data for 02.01.2023", output)
+
+    def test_euro_rates_follow_the_currency_nominal(self):
+        self.get.return_value = bnb_response(EURO_CSV.format(date="17.12.2026"))
+
+        output = self.run_command(date="17.12.2026")
+
+        self.assertEqual(
+            ExchangeRate.objects.get(currency=self.usd, date=date(2026, 12, 17)).rate,
+            Decimal("0.933620"),
+        )
+        self.assertEqual(
+            ExchangeRate.objects.get(currency=self.jpy, date=date(2026, 12, 17)).rate,
+            Decimal("0.579206"),
+        )
+        self.assertIn("Successfully imported currency data for 17.12.2026", output)
+
+    def test_creates_missing_currencies_from_euro_rates(self):
+        self.usd.delete()
+        self.get.return_value = bnb_response(EURO_CSV.format(date="17.12.2026"))
+
+        call_command(
+            "fetch_rates", "--date", "17.12.2026", "--create", stdout=StringIO()
+        )
+
+        usd = Currency.objects.get(code="USD")
+        self.assertEqual(usd.nominal, 1)
+        self.assertEqual(usd.exchange_rates.get().rate, Decimal("0.933620"))
+
+    def test_unknown_format_is_rejected(self):
+        self.get.return_value = bnb_response(
+            "Rates\nDate,Code,Rate\n17.12.2026,USD,1\n"
+        )
+
+        output = self.run_command(date="17.12.2026")
+
+        self.assertFalse(ExchangeRate.objects.exists())
+        self.assertIn("The CSV has an unknown format", output)
 
     def test_existing_rates_are_not_overwritten(self):
         factories.create_exchange_rate(self.usd, date(2023, 1, 2), "1.7")

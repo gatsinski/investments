@@ -343,8 +343,8 @@ msgstr "Щатски долар"
 
 #: investments/contrib/payments/templates/admin/payments/aggregated_report.html:36
 #: investments/contrib/positions/templates/admin/positions/aggregated_report.html:36
-msgid "BGN"
-msgstr "Български лев"
+msgid "EUR"
+msgstr "Евро"
 
 #: investments/contrib/payments/templates/admin/payments/aggregated_report.html:50
 #: investments/contrib/payments/templates/admin/payments/payment_report.html:39
@@ -392,8 +392,8 @@ msgid "Payment report"
 msgstr "Доклад на плащанията"
 
 #: investments/contrib/payments/templates/admin/payments/payment_report.html:42
-msgid "Received amount (BGN)"
-msgstr "Получена сума (лева)"
+msgid "Received amount (EUR)"
+msgstr "Получена сума (евро)"
 
 #: investments/contrib/payments/templates/admin/payments/payment_report.html:43
 #: investments/contrib/statements/templates/admin/reports/payment_report.html:44
@@ -579,8 +579,8 @@ msgid "Sectors grouped by invested amount"
 msgstr "Сектори групирани по инвестирана сума"
 
 #: investments/contrib/positions/admin.py:653
-msgid "Show report in BGN"
-msgstr "Покажи доклад в лева"
+msgid "Show report in EUR"
+msgstr "Покажи доклад в евро"
 
 #: investments/contrib/positions/admin.py:657
 msgid "Show tax report"
@@ -683,8 +683,8 @@ msgstr "Затвори"
 
 #: investments/contrib/positions/templates/admin/positions/position_report.html:14
 #: investments/contrib/positions/templates/admin/positions/position_report.html:30
-msgid "Report in BGN"
-msgstr "Доклад в лева"
+msgid "Report in EUR"
+msgstr "Доклад в евро"
 
 #: investments/contrib/positions/templates/admin/positions/position_report.html:16
 #: investments/contrib/positions/templates/admin/positions/position_report.html:32
@@ -700,8 +700,8 @@ msgid "Close date"
 msgstr "Дата на затваряне"
 
 #: investments/contrib/positions/templates/admin/positions/position_report.html:53
-msgid "Unrealized amount in BGN"
-msgstr "Нереализирана сума в лева"
+msgid "Unrealized amount in EUR"
+msgstr "Нереализирана сума в евро"
 
 #: investments/contrib/positions/templates/admin/positions/position_report.html:54
 #: investments/contrib/positions/templates/admin/positions/position_report.html:63
@@ -955,3 +955,7 @@ msgstr "Друго"
 #: investments/contrib/positions/admin.py
 msgid "Open position"
 msgstr "Отвори позицията"
+
+#: investments/contrib/currencies/models.py:43
+msgid "The price in EUR of the currency's nominal amount."
+msgstr "Цената в евро на номиналното количество от валутата."

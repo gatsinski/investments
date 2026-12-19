@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core import validators
@@ -9,12 +10,15 @@ from investments.models import TimestampedModel
 
 UserModel = get_user_model()
 
+# Fixed when Bulgaria adopted the euro on 1 January 2026.
+BGN_PER_EUR = Decimal("1.95583")
+
 
 class Currency(TimestampedModel):
     uuid = models.UUIDField(default=uuid.uuid4, primary_key=True)
     name = models.CharField(_("Name"), max_length=254)
     code = models.CharField(_("ISO code"), max_length=3, blank=True, unique=True)
-    nominal = models.PositiveSmallIntegerField(_("Nominal"), default=1)
+    nominal = models.PositiveIntegerField(_("Nominal"), default=1)
 
     class Meta:
         verbose_name = _("Currency")
@@ -32,8 +36,9 @@ class ExchangeRate(TimestampedModel):
     rate = models.DecimalField(
         _("Rate"),
         max_digits=15,
-        decimal_places=5,
+        decimal_places=6,
         validators=[validators.MinValueValidator(0)],
+        help_text=_("The price in EUR of the currency's nominal amount."),
     )
 
     class Meta:

@@ -6,11 +6,18 @@ from urllib.parse import urlencode
 import requests
 from django.core.management.base import BaseCommand
 
-from investments.contrib.currencies.models import Currency, ExchangeRate
+from investments.contrib.currencies.models import (
+    BGN_PER_EUR,
+    Currency,
+    ExchangeRate,
+)
+
+LEV_COLUMNS = 6
+EURO_COLUMNS = 5
 
 
 class Command(BaseCommand):
-    help = "Fetch exchange rates from the site of BNB"
+    help = "Fetch exchange rates in EUR from the site of BNB"
 
     def add_arguments(self, parser):
         parser.add_argument("--date", type=str)
@@ -57,13 +64,22 @@ class Command(BaseCommand):
         reader = csv.reader(content)
 
         next(reader, None)
-        next(reader, None)
+        column_count = len(next(reader, []))
+
+        # BNB published lev rates until the end of 2025 and euro rates since.
+        if column_count not in (LEV_COLUMNS, EURO_COLUMNS):
+            self.write_error("The CSV has an unknown format.")
+            return
 
         for row in reader:
-            if len(row) < 5:
+            if len(row) != column_count:
                 continue
 
-            date_column, name, code, nominal, exchange_rate = row[:5]
+            if column_count == LEV_COLUMNS:
+                date_column, name, code, nominal, exchange_rate, _ = row
+            else:
+                date_column, name, code, exchange_rate, _ = row
+                nominal = "1"
 
             if date.date() != datetime.strptime(date_column, "%d.%m.%Y").date():
                 self.write_error(
@@ -90,15 +106,23 @@ class Command(BaseCommand):
                 self.write_error(f"Failed to find currency with code {code}.")
                 return
 
+            if column_count == LEV_COLUMNS:
+                rate = Decimal(exchange_rate) / BGN_PER_EUR
+            else:
+                # The file's own reverse rate is rounded to 4 digits.
+                rate = currency.nominal / Decimal(exchange_rate)
+
+            rate = round(rate, 6)
+
             obj, created = ExchangeRate.objects.get_or_create(
                 currency=currency,
                 date=date,
-                defaults={"rate": Decimal(exchange_rate)},
+                defaults={"rate": rate},
             )
 
             if created:
                 self.write_success(
-                    f"Successfully created exchange rate for currency {currency.code} with rate {exchange_rate}."
+                    f"Successfully created exchange rate for currency {currency.code} with rate {rate}."
                 )
             else:
                 self.write_warning(

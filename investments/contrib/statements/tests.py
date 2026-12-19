@@ -13,7 +13,7 @@ from investments.tests import factories
 from investments.utils.admin import get_exchange_rates
 
 EUR_RATE = Decimal("1.95583")
-USD_RATE = Decimal("1.80")
+USD_RATE = Decimal("0.92")
 
 HEADER = (
     "Action,Time,Ticker,Name,Total,Currency (Total),Result,Currency (Result),"
@@ -63,7 +63,7 @@ CURRENT_STATEMENT = CURRENT_HEADER + (
 
 
 def usd_to_eur(value):
-    return Decimal(value) * USD_RATE / EUR_RATE
+    return Decimal(value) * USD_RATE
 
 
 class StatementModelTests(TestCase):

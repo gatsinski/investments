@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.shortcuts import render
 from django.utils.translation import gettext_lazy as _
 
+from investments.contrib.currencies.models import BGN_PER_EUR
 from investments.utils.admin import get_exchange_rates
 
 from .models import Statement
@@ -49,7 +50,7 @@ class StatementsAdmin(admin.ModelAdmin):
         exchange_rates_usd = (
             get_exchange_rates("USD", *dates_range) if dates_range else {}
         )
-        exchange_rate_eur = Decimal("1.95583")
+        exchange_rate_eur = BGN_PER_EUR
 
         for index, row in df.iterrows():
             date = row["Time"].date()
@@ -100,7 +101,7 @@ class StatementsAdmin(admin.ModelAdmin):
         exchange_rates_usd = (
             get_exchange_rates("USD", *dates_range) if dates_range else {}
         )
-        exchange_rate_eur = Decimal("1.95583")
+        exchange_rate_eur = BGN_PER_EUR
 
         for index, row in df.iterrows():
             date = row["Time"].date()
@@ -159,9 +160,6 @@ class StatementsAdmin(admin.ModelAdmin):
         if currency == "EUR":
             return value
         elif currency == "USD":
-            us_rate = exchange_rates_usd.get(date.isoformat()).rate
-            in_bgn = value * us_rate
-            in_eur = in_bgn / exchange_rate_eur
-            return in_eur
+            return value * exchange_rates_usd.get(date.isoformat()).rate
         elif currency == "BGN":
             return value / exchange_rate_eur

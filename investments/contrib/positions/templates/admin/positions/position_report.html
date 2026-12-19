@@ -11,7 +11,7 @@
 
 {% block content_title %}
   {% if is_in_local_currency %}
-    {% trans "Report in BGN" %}
+    {% trans "Report in EUR" %}
   {% else %}
     {% trans "Report in USD" %}
   {% endif %}
@@ -27,7 +27,7 @@
   </li>
   <li class="breadcrumb-item active">
     {% if is_in_local_currency %}
-      {% trans "Report in BGN" %}
+      {% trans "Report in EUR" %}
     {% else %}
       {% trans "Report in USD" %}
     {% endif %}
@@ -50,7 +50,7 @@
 
               {% if is_tax_report %}
               <th scope="col">{% trans "Unrealized amount" %}</th>
-              <th scope="col">{% trans "Unrealized amount in BGN" %}</th>
+              <th scope="col">{% trans "Unrealized amount in EUR" %}</th>
               <th scope="col">{% trans "Exchange rate at open" %}</th>
               {% else %}
                 <th scope="col">{% trans "Open amount" %}</th>

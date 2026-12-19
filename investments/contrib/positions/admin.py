@@ -657,7 +657,7 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
             },
         )
 
-    @admin.action(description=_("Show report in BGN"))
+    @admin.action(description=_("Show report in EUR"))
     def show_local_currency_position_report(self, request, queryset):
         return self.show_position_report(request, queryset, is_in_local_currency=True)
 
