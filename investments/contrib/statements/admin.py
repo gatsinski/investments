@@ -1,9 +1,10 @@
-import pandas
-
-from django.contrib import admin
-from django.utils.translation import gettext_lazy as _
-from django.shortcuts import render
 from decimal import Decimal
+
+import pandas
+from django.contrib import admin
+from django.shortcuts import render
+from django.utils.translation import gettext_lazy as _
+
 from investments.utils.admin import get_exchange_rates
 
 from .models import Statement
