@@ -276,7 +276,7 @@ class OpenPositionActionTests(PositionsAdminTestCase):
             closed_at=utc(2023, 5, 1),
         )
 
-        response = self.client.get(self.url(position))
+        response = self.client.post(self.url(position))
 
         self.assertRedirects(
             response,
@@ -290,11 +290,55 @@ class OpenPositionActionTests(PositionsAdminTestCase):
     def test_open_position_is_left_unchanged(self):
         position = factories.create_position(self.apple, self.broker)
 
-        response = self.client.get(self.url(position))
+        response = self.client.post(self.url(position))
 
         self.assertEqual(response.status_code, 302)
         position.refresh_from_db()
         self.assertIsNone(position.closed_at)
+
+    def test_get_is_not_allowed(self):
+        position = factories.create_position(
+            self.apple,
+            self.broker,
+            close_price=Decimal("120"),
+            closed_at=utc(2023, 5, 1),
+        )
+
+        response = self.client.get(self.url(position))
+
+        self.assertEqual(response.status_code, 405)
+        position.refresh_from_db()
+        self.assertTrue(position.is_closed)
+
+    def test_change_page_shows_the_matching_button(self):
+        open_position = factories.create_position(self.apple, self.broker)
+        closed_position = factories.create_position(
+            self.apple,
+            self.broker,
+            close_price=Decimal("120"),
+            closed_at=utc(2023, 5, 1),
+        )
+        close_url = reverse(
+            "admin:positions_position_actions",
+            kwargs={"pk": open_position.pk, "tool": "close_position"},
+        )
+
+        open_page = self.client.get(
+            reverse("admin:positions_position_change", args=(open_position.pk,))
+        )
+        closed_page = self.client.get(
+            reverse("admin:positions_position_change", args=(closed_position.pk,))
+        )
+
+        self.assertContains(open_page, f'href="{close_url}"')
+        self.assertNotContains(open_page, self.url(open_position))
+        self.assertContains(closed_page, f'formaction="{self.url(closed_position)}"')
+        self.assertNotContains(closed_page, "close_position")
+        # A form nested in the change form is dropped by browsers, which would
+        # make the button save the position instead.
+        self.assertNotContains(
+            closed_page, f'<form method="post" action="{self.url(closed_position)}"'
+        )
 
 
 class PositionsChartActionsTests(PositionsAdminTestCase):

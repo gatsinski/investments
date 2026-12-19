@@ -951,3 +951,7 @@ msgstr "Няма намерен обменен курс"
 #: investments/contrib/payments/admin.py investments/contrib/positions/admin.py
 msgid "Other"
 msgstr "Друго"
+
+#: investments/contrib/positions/admin.py
+msgid "Open position"
+msgstr "Отвори позицията"

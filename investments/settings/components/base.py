@@ -65,3 +65,6 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "users.User"
+
+# Object actions that change data must not be triggered by a plain link.
+DJANGO_OBJECT_ACTIONS_DEFAULT_HTTP_METHOD = "POST"

@@ -162,7 +162,9 @@ class AdminSmokeTests(TestCase):
                     },
                 )
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "Are you sure?")
+                self.assertTemplateUsed(
+                    response, "admin/delete_selected_confirmation.html"
+                )
 
 
 class AdminAccessTests(TestCase):

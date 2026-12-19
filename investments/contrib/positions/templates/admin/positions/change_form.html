@@ -5,13 +5,12 @@
   {% for tool in objectactions %}
   <div class="form-group">
       {% url tools_view_name pk=object_id tool=tool.name as action_url %}
-      <a class="btn btn-info form-control" href="{% add_preserved_filters action_url %}" title="{{ tool.standard_attrs.title }}"
-         {% for k, v in tool.custom_attrs.items %}
-           {{ k }}="{{ v }}"
-         {% endfor %}
-         class="{{ tool.standard_attrs.class }}">
-      {{ tool.label|capfirst }}
-      </a>
+      {% if tool.button_type == "form" %}
+      {# Jazzmin renders this block inside the change form, so a nested form would be dropped by the browser. #}
+      <button type="submit" formaction="{% add_preserved_filters action_url %}" formmethod="post" formnovalidate class="{{ tool.standard_attrs.class }}">{{ tool.label|capfirst }}</button>
+      {% else %}
+      {% include "django_object_actions/action_trigger.html" %}
+      {% endif %}
   </div>
   {% endfor %}
   {{ block.super }}

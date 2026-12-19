@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
-from django_object_actions import DjangoObjectActions
+from django_object_actions import DjangoObjectActions, action
 
 from investments import chart_constants
 from investments.contrib.currencies.models import ExchangeRate
@@ -41,6 +41,9 @@ def custom_titled_filter(title, filter_class):
             return instance
 
     return Wrapper
+
+
+BUTTON_ATTRS = {"class": "btn btn-info form-control"}
 
 
 @admin.register(Position)
@@ -715,6 +718,8 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
             },
         )
 
+    # GET shows the close price form, which is then POSTed.
+    @action(label=_("Close position"), button_type="a", attrs=BUTTON_ATTRS)
     def close_position(self, request, position, *args, **kwargs):
         if position.is_closed:
             self.message_user(request, _("The position is already closed"))
@@ -759,6 +764,12 @@ class PositionsAdmin(DjangoObjectActions, admin.ModelAdmin):
             },
         )
 
+    @action(
+        label=_("Open position"),
+        methods=("POST",),
+        button_type="form",
+        attrs=BUTTON_ATTRS,
+    )
     def open_position(self, request, position):
         if position.is_closed:
             position.closed_at = None
